@@ -1,0 +1,38 @@
+version: '3.9'
+
+services:
+  # SOCKS5 Proxy via SSH Tunnel to specific hop
+  socks-proxy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: proxy-over-ssh
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:1080:1080"  # Listen on all interfaces, port 1080
+    environment:
+      TUNNEL_HOST: "${TUNNEL_HOST}"           # e.g., your ssh-auto-tunnel server IP
+      TUNNEL_PORT: "${TUNNEL_PORT:-2201}"     # ssh-auto-tunnel default port
+      TUNNEL_USER: "${TUNNEL_USER:-tunnel}"   # ssh-auto-tunnel user
+      HOP_USER: "${HOP_USER:-p01}"            # Which participant to use as exit (p01, p02, etc.)
+    volumes:
+      # Mount SSH key (ensure it has correct permissions: 600)
+      - "${SSH_KEY_PATH}:/home/proxy/.ssh/id_rsa:ro"
+      - "${SSH_KEY_PATH}.pub:/home/proxy/.ssh/id_rsa.pub:ro"
+    networks:
+      - proxy-network
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "1080"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  proxy-network:
+    driver: bridge
